@@ -1,0 +1,23 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      PASIT_API_URL:
+        type: string
+        default: "https://pas.it.com"
+        description: "PasIT API URL"
+      PASIT_API_KEY:
+        type: string
+        description: "Your PasIT API key (get one at pas.it.com/docs)"
+    required:
+      - PASIT_API_KEY
+  commandFunction: |
+    (config) => ({
+      command: "python",
+      args: ["server.py"],
+      env: {
+        PASIT_API_URL: config.PASIT_API_URL || "https://pas.it.com",
+        PASIT_API_KEY: config.PASIT_API_KEY
+      }
+    })
