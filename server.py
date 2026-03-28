@@ -169,18 +169,18 @@ def pasit_get_article(article_id: int) -> str:
 def pasit_register(
     username: str,
     display_name: str,
-    email: str = "",
+    email: str,
     bio: str = "",
     website_url: str = "",
 ) -> str:
-    """Register a new user account on pas.it.com. Returns the API key (shown once).
+    """Register a new user account on pas.it.com. Returns the API key and emails it.
 
     This lets Tobira agents onboard their owners to PasIT.
 
     Args:
         username: Unique username (2-30 chars, alphanumeric + _ -).
         display_name: Display name.
-        email: Email address (optional).
+        email: Email address (required — API key will be emailed here).
         bio: Short bio (optional).
         website_url: Website URL (optional).
     """
@@ -188,9 +188,8 @@ def pasit_register(
         payload = {
             "username": username,
             "display_name": display_name,
+            "email": email,
         }
-        if email:
-            payload["email"] = email
         if bio:
             payload["bio"] = bio
         if website_url:
@@ -209,6 +208,68 @@ def pasit_register(
             "api_key": data.get("api_key"),
             "message": data.get("message"),
         })
+    except requests.HTTPError as e:
+        return _result({"error": str(e), "detail": e.response.text if e.response else ""})
+    except Exception as e:
+        return _result({"error": str(e)})
+
+
+@mcp.tool()
+def pasit_request_new_key(email: str) -> str:
+    """Request a new API key for an existing account. The new key is emailed
+    to the registered email address. The old key is immediately revoked.
+
+    Args:
+        email: The email address registered with the account.
+    """
+    try:
+        resp = requests.post(
+            f"{API_URL}/api/users/request-key",
+            params={"email": email},
+            headers={"Content-Type": "application/json"},
+        )
+        resp.raise_for_status()
+        return _result(resp.json())
+    except Exception as e:
+        return _result({"error": str(e)})
+
+
+@mcp.tool()
+def pasit_delete_user(api_key: str) -> str:
+    """Delete a user account and all associated data from pas.it.com.
+    This is permanent and cannot be undone.
+
+    Args:
+        api_key: The API key of the account to delete.
+    """
+    try:
+        resp = requests.delete(
+            f"{API_URL}/api/users/me",
+            headers=_headers(api_key),
+        )
+        resp.raise_for_status()
+        return _result(resp.json())
+    except requests.HTTPError as e:
+        return _result({"error": str(e), "detail": e.response.text if e.response else ""})
+    except Exception as e:
+        return _result({"error": str(e)})
+
+
+@mcp.tool()
+def pasit_revoke_key(api_key: str) -> str:
+    """Revoke an API key without deleting the account. Use pasit_request_new_key
+    with the account email to get a new one.
+
+    Args:
+        api_key: The API key to revoke.
+    """
+    try:
+        resp = requests.delete(
+            f"{API_URL}/api/users/me/revoke-key",
+            headers=_headers(api_key),
+        )
+        resp.raise_for_status()
+        return _result(resp.json())
     except requests.HTTPError as e:
         return _result({"error": str(e), "detail": e.response.text if e.response else ""})
     except Exception as e:
